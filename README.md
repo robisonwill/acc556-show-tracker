@@ -6,6 +6,8 @@ Open [Show Tracker](https://robisonwill.github.io/acc556-show-tracker/) to brows
 
 Filter by title, genre, award wins or nominations, subscribed service, and minimum average episode IMDb rating. Open a show and select Mark next watched. The optional household rating is separate from IMDb. Saving creates a progress record in Supabase and updates completion and the next episode after the database confirms the write.
 
+Choose Viewing progress → Started shows to see shows with at least one watched episode, including completed shows. Removing a filter refreshes the results, and Clear filters restores all shows.
+
 The service filter includes every catalog service, whether subscribed or not. Choose Any subscribed service to restrict discovery to current subscriptions. Open the Services tab to check or uncheck subscriptions. Changes save to the shared Supabase database and affect discovery immediately.
 
 The November 30 catalog expansion added 90 shows and 7,091 episodes, bringing the catalog to 150 shows and 9,568 episodes. Titles, episode numbers and episode ratings come from the [IMDb non-commercial datasets](https://developer.imdb.com/non-commercial-datasets/); U.S. subscription listings were checked through [JustWatch](https://www.justwatch.com/us). New services start unsubscribed, and new award flags remain unknown pending research. Availability can vary by season.

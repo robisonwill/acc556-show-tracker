@@ -42,7 +42,7 @@ main { padding-block: 1.5rem 3rem; }
 .muted, .footnote, .section-head p, .intro > p:not(.eyebrow):not(.rating) { color: var(--muted); }
 .intro { display: grid; gap: .65rem; padding-block: 1.35rem 1.7rem; }
 dialog form { display: grid; gap: .9rem; }
-.filters { padding: 1rem; display: grid; grid-template-columns: 1.25fr 1fr 1fr 1.2fr 1.15fr auto; align-items: end; gap: .8rem; }
+.filters { padding: 1rem; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; gap: .8rem; }
 .section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-block: 1.8rem .75rem; }
 .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: .85rem; }
 .card { display: flex; flex-direction: column; align-items: flex-start; gap: .6rem; padding: 1.1rem; }

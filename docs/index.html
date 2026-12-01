@@ -50,7 +50,7 @@ main { padding-block: 1.5rem 3rem; }
 .muted, .footnote, .section-head p, .intro > p:not(.eyebrow):not(.rating) { color: var(--muted); }
 .intro { display: grid; gap: .65rem; padding-block: 1.35rem 1.7rem; }
 dialog form { display: grid; gap: .9rem; }
-.filters { padding: 1rem; display: grid; grid-template-columns: 1.25fr 1fr 1fr 1.2fr 1.15fr auto; align-items: end; gap: .8rem; }
+.filters { padding: 1rem; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; gap: .8rem; }
 .section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-block: 1.8rem .75rem; }
 .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: .85rem; }
 .card { display: flex; flex-direction: column; align-items: flex-start; gap: .6rem; padding: 1.1rem; }
@@ -134,6 +134,10 @@ dialog .notice { margin: 0; }
           <option value="8.5">8.5+</option>
           <option value="9">9.0+</option>
         </select></label>
+        <label>Viewing progress<select name="progress">
+          <option value="">All shows</option>
+          <option value="started">Started shows</option>
+        </select></label>
         <button type="reset" class="secondary">Clear filters</button>
       </form>
       <div class="section-head">
@@ -196,13 +200,14 @@ function buildCatalog({ shows, seasons, episodes, services, availability, progre
     || a.title.localeCompare(b.title));
 }
 
-function filterCatalog(shows, { title, genre, award, service, minimum }) {
+function filterCatalog(shows, { title, genre, award, service, minimum, progress = '' }) {
   const search = title.trim().toLocaleLowerCase();
   return shows.filter(show =>
     show.title.toLocaleLowerCase().includes(search)
     && (!genre || show.primary_genre === genre)
     && (!award || show[award] === true)
     && (!service || show.services.some(item => service === 'subscribed' ? item.subscribed : item.service_id === service))
+    && (!progress || show.episodes.some(episode => episode.progress !== null))
     && (minimum === '' || (show.averageRating != null && show.averageRating >= Number(minimum))));
 }
 
@@ -545,8 +550,11 @@ byId('back').addEventListener('click', () => {
 });
 
 filters.addEventListener('input', renderCatalog);
+filters.addEventListener('change', renderCatalog);
+filters.addEventListener('search', renderCatalog);
 filters.addEventListener('submit', event => event.preventDefault());
-filters.addEventListener('reset', () => queueMicrotask(renderCatalog));
+// Native reset updates field values after event dispatch; render in the next task.
+filters.addEventListener('reset', () => setTimeout(renderCatalog, 0));
 cancelButton.addEventListener('click', () => dialog.close());
 dialog.addEventListener('cancel', event => {
   if (saving) event.preventDefault();

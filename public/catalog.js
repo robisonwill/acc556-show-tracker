@@ -30,13 +30,14 @@ export function buildCatalog({ shows, seasons, episodes, services, availability,
     || a.title.localeCompare(b.title));
 }
 
-export function filterCatalog(shows, { title, genre, award, service, minimum }) {
+export function filterCatalog(shows, { title, genre, award, service, minimum, progress = '' }) {
   const search = title.trim().toLocaleLowerCase();
   return shows.filter(show =>
     show.title.toLocaleLowerCase().includes(search)
     && (!genre || show.primary_genre === genre)
     && (!award || show[award] === true)
     && (!service || show.services.some(item => service === 'subscribed' ? item.subscribed : item.service_id === service))
+    && (!progress || show.episodes.some(episode => episode.progress !== null))
     && (minimum === '' || (show.averageRating != null && show.averageRating >= Number(minimum))));
 }
 

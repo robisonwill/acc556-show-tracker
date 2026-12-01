@@ -250,8 +250,11 @@ byId('back').addEventListener('click', () => {
 });
 
 filters.addEventListener('input', renderCatalog);
+filters.addEventListener('change', renderCatalog);
+filters.addEventListener('search', renderCatalog);
 filters.addEventListener('submit', event => event.preventDefault());
-filters.addEventListener('reset', () => queueMicrotask(renderCatalog));
+// Native reset updates field values after event dispatch; render in the next task.
+filters.addEventListener('reset', () => setTimeout(renderCatalog, 0));
 cancelButton.addEventListener('click', () => dialog.close());
 dialog.addEventListener('cancel', event => {
   if (saving) event.preventDefault();

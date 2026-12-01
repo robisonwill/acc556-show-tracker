@@ -34,6 +34,20 @@ test('filters use subscribed availability and IMDb only, and keep unrated shows 
   assert.deepEqual(filterCatalog(shows, { title: '', genre: '', award: '', service: '11', minimum: '' }), [shows[1]]);
 });
 
+test('started filter includes partial and completed shows and excludes shows without progress', () => {
+  const shows = buildCatalog(fixture);
+  const filters = { title: '', genre: '', award: '', service: '', minimum: '', progress: 'started' };
+  assert.deepEqual(filterCatalog(shows, filters), [shows[0]]);
+  assert.deepEqual(filterCatalog(shows, { ...filters, genre: 'Comedy' }), []);
+  for (const episode of shows[0].episodes) episode.progress = { watched_on: '2026-11-30' };
+  assert.deepEqual(filterCatalog(shows, filters), [shows[0]]);
+  shows[1].episodes.push({ progress: null });
+  assert.deepEqual(filterCatalog(shows, filters), [shows[0]]);
+  assert.deepEqual(filterCatalog(shows, { ...filters, progress: '' }), shows);
+  for (const episode of shows[0].episodes) episode.progress = null;
+  assert.deepEqual(filterCatalog(shows, filters), []);
+});
+
 test('progress counts rows and advances in season and episode order', () => {
   const [show, empty] = buildCatalog(fixture);
   const before = viewingProgress(show);
