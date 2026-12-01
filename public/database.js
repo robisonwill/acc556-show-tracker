@@ -39,6 +39,16 @@ export function createDatabase({ url, key }) {
   }
 
   return {
+    async setSubscription(serviceId, subscribed) {
+      const [saved] = await request('streaming_services',
+        new URLSearchParams({ select: tableQueries.services[0], service_id: `eq.${serviceId}` }), {
+          method: 'PATCH',
+          headers: { Prefer: 'return=representation' },
+          body: JSON.stringify({ subscribed }),
+        });
+      if (!saved) throw new Error('Subscription update was not confirmed. Check update permissions.');
+      return saved;
+    },
     async loadCatalog() {
       const names = Object.keys(tableQueries);
       const values = await Promise.all(names.map(readTable));

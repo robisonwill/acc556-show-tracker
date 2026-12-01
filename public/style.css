@@ -9,6 +9,9 @@
   font: 16px/1.55 system-ui, sans-serif;
 }
 
+.subscription-option { display: flex; align-items: center; gap: .7rem; cursor: pointer; }
+.subscription-option input { width: 1.25rem; height: 1.25rem; accent-color: var(--accent); }
+
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--background); color: var(--ink); }

@@ -17,7 +17,18 @@
     </div>
   </header>
   <main class="frame">
+    <nav class="actions" aria-label="Main navigation">
+      <button type="button" id="catalog-tab" aria-pressed="true">Shows</button>
+      <button type="button" id="services-tab" class="secondary" aria-pressed="false" disabled>Services</button>
+    </nav>
     <div id="message" class="notice" role="alert" hidden></div>
+    <section id="services-panel" hidden aria-labelledby="services-title">
+      <div class="intro">
+        <h1 id="services-title">Your services</h1>
+        <p>Changes apply to the shared household and save to Supabase.</p>
+      </div>
+      <div id="service-list" class="results"></div>
+    </section>
     <section id="discover" hidden>
       <div class="intro">
         <p class="eyebrow">Your household catalog</p>

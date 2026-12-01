@@ -17,6 +17,9 @@
   font: 16px/1.55 system-ui, sans-serif;
 }
 
+.subscription-option { display: flex; align-items: center; gap: .7rem; cursor: pointer; }
+.subscription-option input { width: 1.25rem; height: 1.25rem; accent-color: var(--accent); }
+
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--background); color: var(--ink); }
@@ -94,7 +97,18 @@ dialog .notice { margin: 0; }
     </div>
   </header>
   <main class="frame">
+    <nav class="actions" aria-label="Main navigation">
+      <button type="button" id="catalog-tab" aria-pressed="true">Shows</button>
+      <button type="button" id="services-tab" class="secondary" aria-pressed="false" disabled>Services</button>
+    </nav>
     <div id="message" class="notice" role="alert" hidden></div>
+    <section id="services-panel" hidden aria-labelledby="services-title">
+      <div class="intro">
+        <h1 id="services-title">Your services</h1>
+        <p>Changes apply to the shared household and save to Supabase.</p>
+      </div>
+      <div id="service-list" class="results"></div>
+    </section>
     <section id="discover" hidden>
       <div class="intro">
         <p class="eyebrow">Your household catalog</p>
@@ -188,7 +202,7 @@ function filterCatalog(shows, { title, genre, award, service, minimum }) {
     show.title.toLocaleLowerCase().includes(search)
     && (!genre || show.primary_genre === genre)
     && (!award || show[award] === true)
-    && (!service || show.services.some(item => item.subscribed && (service === 'subscribed' || item.service_id === service)))
+    && (!service || show.services.some(item => service === 'subscribed' ? item.subscribed : item.service_id === service))
     && (minimum === '' || (show.averageRating != null && show.averageRating >= Number(minimum))));
 }
 
@@ -248,6 +262,16 @@ function createDatabase({ url, key }) {
   }
 
   return {
+    async setSubscription(serviceId, subscribed) {
+      const [saved] = await request('streaming_services',
+        new URLSearchParams({ select: tableQueries.services[0], service_id: `eq.${serviceId}` }), {
+          method: 'PATCH',
+          headers: { Prefer: 'return=representation' },
+          body: JSON.stringify({ subscribed }),
+        });
+      if (!saved) throw new Error('Subscription update was not confirmed. Check update permissions.');
+      return saved;
+    },
     async loadCatalog() {
       const names = Object.keys(tableQueries);
       const values = await Promise.all(names.map(readTable));
@@ -290,6 +314,7 @@ let shows = [];
 let selectedShow;
 let selectedEpisode;
 let saving = false;
+let catalog;
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -318,10 +343,64 @@ function addChoices(select, options, defaults) {
 function configureFilters(services) {
   const genres = [...new Set(shows.map(show => show.primary_genre))].sort((a, b) => a.localeCompare(b));
   addChoices(filters.elements.genre, genres.map(genre => [genre, genre]), 1);
-  const subscriptions = services.filter(service => service.subscribed).sort((a, b) => a.name.localeCompare(b.name));
+  const subscriptions = [...services].sort((a, b) => a.name.localeCompare(b.name));
   addChoices(filters.elements.service, subscriptions.map(service => [service.service_id, service.name]), 2);
   filters.reset();
 }
+
+function showSection(name) {
+  discover.hidden = name !== 'catalog';
+  byId('services-panel').hidden = name !== 'services';
+  detail.hidden = true;
+  for (const section of ['catalog', 'services']) {
+    const tab = byId(`${section}-tab`);
+    tab.setAttribute('aria-pressed', String(section === name));
+    tab.className = section === name ? '' : 'secondary';
+  }
+}
+
+function renderServices() {
+  const list = byId('service-list');
+  list.replaceChildren();
+  for (const service of [...catalog.services].sort((a, b) => a.name.localeCompare(b.name))) {
+    const card = element('article', 'panel card');
+    const label = element('label', 'subscription-option');
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.checked = service.subscribed;
+    checkbox.setAttribute('aria-label', `Subscribed to ${service.name}`);
+    const status = element('p', 'muted', service.subscribed ? 'Subscribed' : 'Not subscribed');
+    checkbox.addEventListener('change', async () => {
+      const desired = checkbox.checked;
+      checkbox.disabled = true;
+      status.textContent = 'Saving…';
+      try {
+        const saved = await database.setSubscription(service.service_id, desired);
+        service.subscribed = saved.subscribed;
+        checkbox.checked = saved.subscribed;
+        shows = buildCatalog(catalog);
+        renderCatalog();
+        status.textContent = saved.subscribed ? 'Subscribed · Saved' : 'Not subscribed · Saved';
+      } catch (error) {
+        checkbox.checked = service.subscribed;
+        status.textContent = `Unable to save. ${error.message}`;
+        status.setAttribute('role', 'alert');
+      } finally {
+        checkbox.disabled = false;
+      }
+    });
+    label.append(checkbox, element('span', '', 'Subscribed'));
+    card.append(element('h2', '', service.name), label, status);
+    list.append(card);
+  }
+}
+
+byId('catalog-tab').addEventListener('click', () => showSection('catalog'));
+byId('services-tab').addEventListener('click', () => {
+  if (!catalog) return;
+  renderServices();
+  showSection('services');
+});
 
 function serviceTags(show, includeDate = false) {
   const tags = element('div', 'tags');
@@ -483,6 +562,9 @@ watchForm.addEventListener('submit', async event => {
   watchError.hidden = true;
   try {
     episode.progress = await database.markWatched(episode.episode_id, input === '' ? null : Number(input));
+    const existing = catalog.progress.findIndex(row => row.episode_id === episode.progress.episode_id);
+    if (existing === -1) catalog.progress.push(episode.progress);
+    else catalog.progress[existing] = episode.progress;
     dialog.close();
     renderDetail('mark-next');
   } catch (error) {
@@ -498,12 +580,13 @@ async function start() {
   connection.textContent = 'Connecting to Supabase…';
   try {
     database = createDatabase(JSON.parse(byId('connection-config').textContent));
-    const data = await database.loadCatalog();
-    shows = buildCatalog(data);
+    catalog = await database.loadCatalog();
+    byId('services-tab').disabled = false;
+    shows = buildCatalog(catalog);
     discover.hidden = false;
     connection.textContent = 'Live Supabase';
     connection.title = 'ACC556 Final Project -- Will Robison';
-    configureFilters(data.services);
+    configureFilters(catalog.services);
     renderCatalog();
     filters.elements.title.focus();
   } catch (error) {

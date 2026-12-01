@@ -31,6 +31,7 @@ test('filters use subscribed availability and IMDb only, and keep unrated shows 
   assert.deepEqual(filterCatalog(shows, { title: '', genre: '', award: '', service: 'subscribed', minimum: '' }), [shows[0]]);
   assert.deepEqual(filterCatalog(shows, { title: '', genre: '', award: '', service: '', minimum: '' }), shows);
   assert.equal(shows[1].averageRating, null);
+  assert.deepEqual(filterCatalog(shows, { title: '', genre: '', award: '', service: '11', minimum: '' }), [shows[1]]);
 });
 
 test('progress counts rows and advances in season and episode order', () => {

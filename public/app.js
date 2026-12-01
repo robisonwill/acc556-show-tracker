@@ -19,6 +19,7 @@ let shows = [];
 let selectedShow;
 let selectedEpisode;
 let saving = false;
+let catalog;
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -47,10 +48,64 @@ function addChoices(select, options, defaults) {
 function configureFilters(services) {
   const genres = [...new Set(shows.map(show => show.primary_genre))].sort((a, b) => a.localeCompare(b));
   addChoices(filters.elements.genre, genres.map(genre => [genre, genre]), 1);
-  const subscriptions = services.filter(service => service.subscribed).sort((a, b) => a.name.localeCompare(b.name));
+  const subscriptions = [...services].sort((a, b) => a.name.localeCompare(b.name));
   addChoices(filters.elements.service, subscriptions.map(service => [service.service_id, service.name]), 2);
   filters.reset();
 }
+
+function showSection(name) {
+  discover.hidden = name !== 'catalog';
+  byId('services-panel').hidden = name !== 'services';
+  detail.hidden = true;
+  for (const section of ['catalog', 'services']) {
+    const tab = byId(`${section}-tab`);
+    tab.setAttribute('aria-pressed', String(section === name));
+    tab.className = section === name ? '' : 'secondary';
+  }
+}
+
+function renderServices() {
+  const list = byId('service-list');
+  list.replaceChildren();
+  for (const service of [...catalog.services].sort((a, b) => a.name.localeCompare(b.name))) {
+    const card = element('article', 'panel card');
+    const label = element('label', 'subscription-option');
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.checked = service.subscribed;
+    checkbox.setAttribute('aria-label', `Subscribed to ${service.name}`);
+    const status = element('p', 'muted', service.subscribed ? 'Subscribed' : 'Not subscribed');
+    checkbox.addEventListener('change', async () => {
+      const desired = checkbox.checked;
+      checkbox.disabled = true;
+      status.textContent = 'Saving…';
+      try {
+        const saved = await database.setSubscription(service.service_id, desired);
+        service.subscribed = saved.subscribed;
+        checkbox.checked = saved.subscribed;
+        shows = buildCatalog(catalog);
+        renderCatalog();
+        status.textContent = saved.subscribed ? 'Subscribed · Saved' : 'Not subscribed · Saved';
+      } catch (error) {
+        checkbox.checked = service.subscribed;
+        status.textContent = `Unable to save. ${error.message}`;
+        status.setAttribute('role', 'alert');
+      } finally {
+        checkbox.disabled = false;
+      }
+    });
+    label.append(checkbox, element('span', '', 'Subscribed'));
+    card.append(element('h2', '', service.name), label, status);
+    list.append(card);
+  }
+}
+
+byId('catalog-tab').addEventListener('click', () => showSection('catalog'));
+byId('services-tab').addEventListener('click', () => {
+  if (!catalog) return;
+  renderServices();
+  showSection('services');
+});
 
 function serviceTags(show, includeDate = false) {
   const tags = element('div', 'tags');
@@ -212,6 +267,9 @@ watchForm.addEventListener('submit', async event => {
   watchError.hidden = true;
   try {
     episode.progress = await database.markWatched(episode.episode_id, input === '' ? null : Number(input));
+    const existing = catalog.progress.findIndex(row => row.episode_id === episode.progress.episode_id);
+    if (existing === -1) catalog.progress.push(episode.progress);
+    else catalog.progress[existing] = episode.progress;
     dialog.close();
     renderDetail('mark-next');
   } catch (error) {
@@ -227,12 +285,13 @@ async function start() {
   connection.textContent = 'Connecting to Supabase…';
   try {
     database = createDatabase(JSON.parse(byId('connection-config').textContent));
-    const data = await database.loadCatalog();
-    shows = buildCatalog(data);
+    catalog = await database.loadCatalog();
+    byId('services-tab').disabled = false;
+    shows = buildCatalog(catalog);
     discover.hidden = false;
     connection.textContent = 'Live Supabase';
     connection.title = 'ACC556 Final Project -- Will Robison';
-    configureFilters(data.services);
+    configureFilters(catalog.services);
     renderCatalog();
     filters.elements.title.focus();
   } catch (error) {
