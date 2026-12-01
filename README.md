@@ -10,7 +10,7 @@ The service filter includes every catalog service, whether subscribed or not. Ch
 
 The November 30 catalog expansion added 90 shows and 7,091 episodes, bringing the catalog to 150 shows and 9,568 episodes. Titles, episode numbers and episode ratings come from the [IMDb non-commercial datasets](https://developer.imdb.com/non-commercial-datasets/); U.S. subscription listings were checked through [JustWatch](https://www.justwatch.com/us). New services start unsubscribed, and new award flags remain unknown pending research. Availability can vary by season.
 
-Progress is shared with everyone using the app. Existing records are preserved when an episode is submitted again. The database supplies the watch date.
+Progress is shared with everyone using the app. Existing records are preserved when an episode is submitted again. The database supplies the watch date using the household's America/Denver time zone (including daylight saving time), so evening viewing is recorded on the correct local day.
 
 ## Connection and queries
 
@@ -21,6 +21,8 @@ Run [sql/discovery_progress.sql](sql/discovery_progress.sql) in the Final Projec
 The browser uses a publishable Supabase key. Anonymous clients can read the catalog and shared history and add watched episodes under the database policies. The generated HTML includes this public connection configuration.
 
 The approved policy in [sql/manage-subscriptions.review.sql](sql/manage-subscriptions.review.sql) also lets anonymous clients update only the subscribed column of streaming_services.
+
+[sql/watch-date-timezone.review.sql](sql/watch-date-timezone.review.sql) records the approved correction to the watch-date default and insert policy: both use America/Denver instead of the database session's UTC date. This database fix also applies to existing downloaded copies of the app.
 
 ## GitHub Pages and development
 
